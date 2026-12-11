@@ -1,79 +1,83 @@
-/**
- * api.js
- * 
- * Servicios de comunicación con el backend (API REST)
- * Consulta los endpoints públicos de la base de datos (MySQL vía API)
- * con fallback seguro en caso de que el backend esté en proceso de inicio.
- */
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '');
 
-const API_BASE_URL = '/api';
+export class ApiError extends Error {
+  constructor(message, status, code, details) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
 
-// Datos de fallback seguros si el backend aún no está iniciado o en fase de seed
-const DEFAULT_ESPECIALIDADES = [
-  { id: 1, nombre: 'Cardiología', descripcion: 'Prevención cardiovascular, chequeos y control de presión arterial.' },
-  { id: 2, nombre: 'Pediatría', descripcion: 'Atención integral y seguimiento del desarrollo infantil.' },
-  { id: 3, nombre: 'Dermatología', descripcion: 'Diagnóstico y tratamiento de afecciones de la piel y control de lunares.' },
-  { id: 4, nombre: 'Clínica Médica', descripcion: 'Atención primaria integral, diagnóstico preventivo y chequeos anuales.' },
-  { id: 5, nombre: 'Traumatología', descripcion: 'Tratamiento de lesiones óseas, articulares y musculares.' },
-  { id: 6, nombre: 'Ginecología', descripcion: 'Salud reproductiva femenina y controles periódicos preventivos.' },
-  { id: 7, nombre: 'Oftalmología', descripcion: 'Exámenes visuales, agudeza visual y salud ocular.' },
-  { id: 8, nombre: 'Kinesiología', descripcion: 'Rehabilitación física, kinesiología motora y fisioterapia.' }
-];
+async function request(path, { token, body, ...options } = {}) {
+  const headers = {
+    Accept: 'application/json',
+    ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 
-const DEFAULT_COBERTURAS = [
-  { id: 1, nombre: 'OSDE' },
-  { id: 2, nombre: 'Swiss Medical' },
-  { id: 3, nombre: 'Galeno' },
-  { id: 4, nombre: 'Medifé' },
-  { id: 5, nombre: 'PAMI' },
-  { id: 6, nombre: 'IOMA' },
-  { id: 7, nombre: 'OSECAC' },
-  { id: 8, nombre: 'Accord Salud' },
-  { id: 9, nombre: 'Particular' }
-];
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApiError('El servidor devolvió una respuesta inválida.', response.status, 'INVALID_RESPONSE');
+  }
 
-/**
- * Obtener listado público de especialidades médicas (GET /api/especialidades)
- */
+  if (!response.ok) {
+    throw new ApiError(
+      payload?.error?.message || 'No se pudo completar la solicitud.',
+      response.status,
+      payload?.error?.code || 'REQUEST_FAILED',
+      payload?.error?.details,
+    );
+  }
+
+  if (!payload || !Object.hasOwn(payload, 'data')) {
+    throw new ApiError('El servidor devolvió una respuesta inválida.', response.status, 'INVALID_RESPONSE');
+  }
+
+  return payload.data;
+}
+
+export function login(credentials) {
+  return request('/auth/login', { method: 'POST', body: credentials });
+}
+
+export function registerPatient(registration) {
+  return request('/auth/register', { method: 'POST', body: registration });
+}
+
+export function getCurrentUser(token) {
+  return request('/auth/me', { token });
+}
+
 export async function getEspecialidades() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/especialidades`, {
-      headers: { 'Accept': 'application/json' }
-    });
-    if (!response.ok) {
-      throw new Error(`Error en API: ${response.status}`);
-    }
-    const data = await response.json();
-    // Soporta respuestas de formato { data: [...] } o array directo [...]
-    const list = Array.isArray(data) ? data : (data.data || DEFAULT_ESPECIALIDADES);
-    return list.length > 0 ? list : DEFAULT_ESPECIALIDADES;
-  } catch (error) {
-    console.warn('[API] Fallback en especialidades (backend offline o sin conexión):', error.message);
-    return DEFAULT_ESPECIALIDADES;
+  const data = await request('/especialidades');
+  if (!Array.isArray(data)) {
+    throw new ApiError('La respuesta de especialidades no tiene el formato esperado.', 200, 'INVALID_RESPONSE');
   }
+  return data;
 }
 
-/**
- * Obtener listado público de coberturas / obras sociales (GET /api/coberturas)
- */
 export async function getCoberturas() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/coberturas`, {
-      headers: { 'Accept': 'application/json' }
-    });
-    if (!response.ok) {
-      throw new Error(`Error en API: ${response.status}`);
-    }
-    const data = await response.json();
-    const list = Array.isArray(data) ? data : (data.data || DEFAULT_COBERTURAS);
-    return list.length > 0 ? list : DEFAULT_COBERTURAS;
-  } catch (error) {
-    console.warn('[API] Fallback en coberturas (backend offline o sin conexión):', error.message);
-    return DEFAULT_COBERTURAS;
+  const data = await request('/coberturas');
+  if (!Array.isArray(data)) {
+    throw new ApiError('La respuesta de coberturas no tiene el formato esperado.', 200, 'INVALID_RESPONSE');
   }
+  return data;
 }
 
-export default {
-  getEspecialidades,
-  getCoberturas
-};
+export async function getMyAppointments(token) {
+  const data = await request('/turnos/mis-turnos', { token });
+  if (!Array.isArray(data)) {
+    throw new ApiError('La respuesta de turnos no tiene el formato esperado.', 200, 'INVALID_RESPONSE');
+  }
+  return data;
+}

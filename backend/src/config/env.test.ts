@@ -36,3 +36,19 @@ test('rejects invalid configuration without including secret values', () => {
     },
   );
 });
+
+test('rejects unsupported JWT expiration formats', () => {
+  assert.throws(
+    () => parseEnvironment({ ...validEnvironment, JWT_EXPIRES_IN: 'forever' }),
+    /JWT_EXPIRES_IN/,
+  );
+});
+
+test('normalizes human-readable JWT expiration formats', () => {
+  const configuration = parseEnvironment({
+    ...validEnvironment,
+    JWT_EXPIRES_IN: '30 minutes',
+  });
+
+  assert.equal(configuration.jwtExpiresIn, '30m');
+});

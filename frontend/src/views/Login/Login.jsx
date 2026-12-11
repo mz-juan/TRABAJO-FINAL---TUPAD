@@ -8,16 +8,21 @@ export default function Login({ onNavigate, onLoginSuccess }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    login({
-      id: 1,
-      nombre: email.split('@')[0] || 'Usuario',
-      email: email || 'paciente@ejemplo.com',
-      rol: 'PACIENTE'
-    });
-    onLoginSuccess();
+    setError('');
+    setIsSubmitting(true);
+    try {
+      await login(email, password);
+      onLoginSuccess();
+    } catch (requestError) {
+      setError(requestError.message || 'No se pudo iniciar sesión.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -53,7 +58,6 @@ export default function Login({ onNavigate, onLoginSuccess }) {
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                placeholder="paciente@ejemplo.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -71,7 +75,10 @@ export default function Login({ onNavigate, onLoginSuccess }) {
                 required
               />
             </div>
-            <Button type="submit" fullWidth>Ingresar</Button>
+            {error && <p className="auth-feedback" role="alert">{error}</p>}
+            <Button type="submit" fullWidth disabled={isSubmitting}>
+              {isSubmitting ? 'Ingresando…' : 'Ingresar'}
+            </Button>
           </form>
         </div>
       </section>

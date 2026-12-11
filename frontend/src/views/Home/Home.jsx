@@ -7,16 +7,30 @@ import Navbar from '../../components/Navbar/Navbar';
 import Button from '../../components/common/Button';
 
 export default function Home({ onNavigate }) {
-  const { user, isAuthenticated, login } = useAuth();
+  const { isAuthenticated, register } = useAuth();
 
   // Estados de datos dinámicos (cargados desde API / MySQL)
   const [especialidades, setEspecialidades] = useState([]);
   const [coberturas, setCoberturas] = useState([]);
   const [loadingEspecialidades, setLoadingEspecialidades] = useState(true);
   const [loadingCoberturas, setLoadingCoberturas] = useState(true);
+  const [errorEspecialidades, setErrorEspecialidades] = useState('');
+  const [errorCoberturas, setErrorCoberturas] = useState('');
 
   // Modal de registro
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [registerError, setRegisterError] = useState('');
+  const [registration, setRegistration] = useState({
+    nombre: '',
+    apellido: '',
+    dni: '',
+    email: '',
+    password: '',
+    telefono: '',
+    coberturaId: '',
+    nroAfiliado: '',
+  });
 
   // Carga dinámica de Especialidades y Coberturas desde el backend al montar el componente
   useEffect(() => {
@@ -26,7 +40,7 @@ export default function Home({ onNavigate }) {
         const dataEsp = await getEspecialidades();
         setEspecialidades(dataEsp);
       } catch (err) {
-        console.error('Error cargando especialidades:', err);
+        setErrorEspecialidades(err.message);
       } finally {
         setLoadingEspecialidades(false);
       }
@@ -36,7 +50,7 @@ export default function Home({ onNavigate }) {
         const dataCob = await getCoberturas();
         setCoberturas(dataCob);
       } catch (err) {
-        console.error('Error cargando coberturas:', err);
+        setErrorCoberturas(err.message);
       } finally {
         setLoadingCoberturas(false);
       }
@@ -45,12 +59,46 @@ export default function Home({ onNavigate }) {
     fetchData();
   }, []);
 
+  const handleRegisterSubmit = async (event) => {
+    event.preventDefault();
+    setRegisterError('');
+    setIsRegistering(true);
+    try {
+      const registrationData = {
+        nombre: registration.nombre,
+        apellido: registration.apellido,
+        dni: registration.dni,
+        email: registration.email,
+        password: registration.password,
+        ...(registration.telefono ? { telefono: registration.telefono } : {}),
+        ...(registration.coberturaId ? { coberturaId: Number(registration.coberturaId) } : {}),
+        ...(registration.nroAfiliado ? { nroAfiliado: registration.nroAfiliado } : {}),
+      };
+      await register(registrationData);
+      setRegistration({
+        nombre: '',
+        apellido: '',
+        dni: '',
+        email: '',
+        password: '',
+        telefono: '',
+        coberturaId: '',
+        nroAfiliado: '',
+      });
+      setIsRegisterModalOpen(false);
+    } catch (error) {
+      setRegisterError(error.message || 'No se pudo crear la cuenta.');
+    } finally {
+      setIsRegistering(false);
+    }
+  };
+
   // Botón "Reservar Turno": si no está logueado, pide inicio de sesión
   const handleReservarClick = () => {
     if (!isAuthenticated) {
       if (onNavigate) onNavigate('login', 'reservar');
     } else {
-      alert(`Sesión activa de ${user?.nombre || 'usuario'}. Redirigiendo a la página de reserva (/reservar)...`);
+      window.alert('La reserva de turnos todavía no está disponible.');
     }
   };
 
@@ -70,7 +118,10 @@ export default function Home({ onNavigate }) {
       {/* 1. Barra de Navegación (Navbar.jsx) */}
       <Navbar
         onNavigate={onNavigate}
-        onOpenRegisterModal={() => setIsRegisterModalOpen(true)}
+        onOpenRegisterModal={() => {
+          setRegisterError('');
+          setIsRegisterModalOpen(true);
+        }}
         onOpenActionModal={(action) => {
           if (action === 'mis-turnos') {
             handleConsultarTurnosClick();
@@ -164,14 +215,16 @@ export default function Home({ onNavigate }) {
               <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--neutral-500)' }}>
                 Cargando especialidades médicas...
               </div>
+            ) : errorEspecialidades ? (
+              <p className="catalog-error" role="alert">{errorEspecialidades}</p>
+            ) : especialidades.length === 0 ? (
+              <p className="catalog-empty">No hay especialidades registradas.</p>
             ) : (
               <div className="especialidades-grid">
                 {especialidades.map((esp) => (
                   <div key={esp.id} className="especialidad-card">
                     <h3 className="especialidad-name">{esp.nombre}</h3>
-                    <p className="especialidad-desc">
-                      {esp.descripcion || 'Atención ambulatoria de excelencia con profesionales certificados.'}
-                    </p>
+                    {esp.descripcion && <p className="especialidad-desc">{esp.descripcion}</p>}
                   </div>
                 ))}
               </div>
@@ -186,7 +239,7 @@ export default function Home({ onNavigate }) {
               <span className="section-tag">Convenios Asistenciales</span>
               <h2 className="section-title">Obras Sociales y Prepagas Aceptadas</h2>
               <p className="section-subtitle">
-                Atendemos con las principales mutuales y prepagas del país, y disponemos de atención particular.
+                Consultá las coberturas que están registradas para la clínica.
               </p>
             </div>
 
@@ -194,6 +247,10 @@ export default function Home({ onNavigate }) {
               <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--neutral-500)' }}>
                 Cargando convenios de cobertura...
               </div>
+            ) : errorCoberturas ? (
+              <p className="catalog-error" role="alert">{errorCoberturas}</p>
+            ) : coberturas.length === 0 ? (
+              <p className="catalog-empty">No hay coberturas registradas.</p>
             ) : (
               <div className="badges-container">
                 {coberturas.map((cob) => {
@@ -213,11 +270,6 @@ export default function Home({ onNavigate }) {
               </div>
             )}
 
-            <div className="coberturas-notice">
-              <strong>¿No tenés obra social o tu plan no tiene convenio directo?</strong>
-              <br />
-              Atendemos de forma particular sin necesidad de autorización previa, con entrega de comprobante.
-            </div>
           </div>
         </section>
       </main>
@@ -233,55 +285,56 @@ export default function Home({ onNavigate }) {
             </p>
           </div>
 
-          <div>
-            <h4 className="footer-heading">Atención y Urgencias</h4>
-            <ul className="footer-info-list">
-              <li className="footer-info-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                </svg>
-                <span><strong>Central:</strong> {clinicaConfig.contacto.telefonoPrincipal}</span>
-              </li>
-              <li className="footer-info-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                <span>{clinicaConfig.contacto.horarios.semana}</span>
-              </li>
-              <li className="footer-info-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                <span>{clinicaConfig.contacto.horarios.sabado}</span>
-              </li>
-            </ul>
-          </div>
+          {(clinicaConfig.contacto.telefonoPrincipal ||
+            clinicaConfig.contacto.horarios.semana ||
+            clinicaConfig.contacto.horarios.sabado) && (
+            <div>
+              <h4 className="footer-heading">Atención y Urgencias</h4>
+              <ul className="footer-info-list">
+                {clinicaConfig.contacto.telefonoPrincipal && (
+                  <li className="footer-info-item">
+                    <span><strong>Central:</strong> {clinicaConfig.contacto.telefonoPrincipal}</span>
+                  </li>
+                )}
+                {clinicaConfig.contacto.horarios.semana && (
+                  <li className="footer-info-item">{clinicaConfig.contacto.horarios.semana}</li>
+                )}
+                {clinicaConfig.contacto.horarios.sabado && (
+                  <li className="footer-info-item">{clinicaConfig.contacto.horarios.sabado}</li>
+                )}
+              </ul>
+            </div>
+          )}
 
-          <div>
-            <h4 className="footer-heading">Ubicación</h4>
-            <ul className="footer-info-list">
-              <li className="footer-info-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                  <circle cx="12" cy="10" r="3" />
-                </svg>
-                <div>
-                  <div>{clinicaConfig.contacto.direccion}</div>
-                  <div style={{ color: 'var(--neutral-400)', fontSize: '0.8rem' }}>{clinicaConfig.contacto.ciudad}</div>
-                  <a
-                    href={clinicaConfig.contacto.googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="footer-maps-link"
-                  >
-                    Ver en Google Maps →
-                  </a>
-                </div>
-              </li>
-            </ul>
-          </div>
+          {(clinicaConfig.contacto.direccion ||
+            clinicaConfig.contacto.ciudad ||
+            clinicaConfig.contacto.googleMapsUrl) && (
+            <div>
+              <h4 className="footer-heading">Ubicación</h4>
+              <ul className="footer-info-list">
+                <li className="footer-info-item">
+                  <div>
+                    {clinicaConfig.contacto.direccion && <div>{clinicaConfig.contacto.direccion}</div>}
+                    {clinicaConfig.contacto.ciudad && (
+                      <div style={{ color: 'var(--neutral-400)', fontSize: '0.8rem' }}>
+                        {clinicaConfig.contacto.ciudad}
+                      </div>
+                    )}
+                    {clinicaConfig.contacto.googleMapsUrl && (
+                      <a
+                        href={clinicaConfig.contacto.googleMapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="footer-maps-link"
+                      >
+                        Ver en Google Maps →
+                      </a>
+                    )}
+                  </div>
+                </li>
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="footer-bottom">
@@ -299,34 +352,121 @@ export default function Home({ onNavigate }) {
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">Registro de Paciente</h3>
-              <button className="modal-close-btn" onClick={() => setIsRegisterModalOpen(false)}>✕</button>
+              <button className="modal-close-btn" type="button" onClick={() => setIsRegisterModalOpen(false)}>✕</button>
             </div>
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              login({ id: 2, nombre: 'Paciente Registrado', email: 'nuevo@paciente.com', rol: 'PACIENTE' });
-              setIsRegisterModalOpen(false);
-            }}>
+            <form onSubmit={handleRegisterSubmit}>
               <div className="modal-body">
                 <div className="form-group">
-                  <label className="form-label">Nombre y Apellido</label>
-                  <input type="text" className="form-input" placeholder="Juan Pérez" required />
+                  <label className="form-label" htmlFor="register-nombre">Nombre</label>
+                  <input
+                    id="register-nombre"
+                    type="text"
+                    className="form-input"
+                    autoComplete="given-name"
+                    value={registration.nombre}
+                    onChange={(event) => setRegistration({ ...registration, nombre: event.target.value })}
+                    required
+                  />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">DNI</label>
-                  <input type="text" className="form-input" placeholder="30123456" required />
+                  <label className="form-label" htmlFor="register-apellido">Apellido</label>
+                  <input
+                    id="register-apellido"
+                    type="text"
+                    className="form-input"
+                    autoComplete="family-name"
+                    value={registration.apellido}
+                    onChange={(event) => setRegistration({ ...registration, apellido: event.target.value })}
+                    required
+                  />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Correo Electrónico</label>
-                  <input type="email" className="form-input" placeholder="juan@ejemplo.com" required />
+                  <label className="form-label" htmlFor="register-dni">DNI</label>
+                  <input
+                    id="register-dni"
+                    type="text"
+                    className="form-input"
+                    autoComplete="off"
+                    value={registration.dni}
+                    onChange={(event) => setRegistration({ ...registration, dni: event.target.value })}
+                    required
+                  />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Contraseña</label>
-                  <input type="password" className="form-input" placeholder="••••••••" required />
+                  <label className="form-label" htmlFor="register-email">Correo Electrónico</label>
+                  <input
+                    id="register-email"
+                    type="email"
+                    className="form-input"
+                    autoComplete="email"
+                    value={registration.email}
+                    onChange={(event) => setRegistration({ ...registration, email: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-password">Contraseña</label>
+                  <input
+                    id="register-password"
+                    type="password"
+                    className="form-input"
+                    autoComplete="new-password"
+                    minLength="8"
+                    value={registration.password}
+                    onChange={(event) => setRegistration({ ...registration, password: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-telefono">Teléfono (opcional)</label>
+                  <input
+                    id="register-telefono"
+                    type="tel"
+                    className="form-input"
+                    autoComplete="tel"
+                    value={registration.telefono}
+                    onChange={(event) => setRegistration({ ...registration, telefono: event.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="register-cobertura">Cobertura (opcional)</label>
+                  <select
+                    id="register-cobertura"
+                    className="form-select"
+                    value={registration.coberturaId}
+                    onChange={(event) => setRegistration({
+                      ...registration,
+                      coberturaId: event.target.value,
+                      nroAfiliado: event.target.value ? registration.nroAfiliado : '',
+                    })}
+                  >
+                    <option value="">Particular / Sin cobertura</option>
+                    {coberturas.map((cobertura) => (
+                      <option key={cobertura.id} value={cobertura.id}>{cobertura.nombre}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
+              {registration.coberturaId && (
+                <div className="modal-body">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="register-afiliado">Número de afiliado (opcional)</label>
+                    <input
+                      id="register-afiliado"
+                      type="text"
+                      className="form-input"
+                      value={registration.nroAfiliado}
+                      onChange={(event) => setRegistration({ ...registration, nroAfiliado: event.target.value })}
+                    />
+                  </div>
+                </div>
+              )}
+              {registerError && <p className="register-feedback" role="alert">{registerError}</p>}
               <div className="modal-footer">
-                <Button variant="ghost" onClick={() => setIsRegisterModalOpen(false)}>Cancelar</Button>
-                <Button variant="primary" type="submit">Crear Cuenta</Button>
+                <Button variant="ghost" type="button" onClick={() => setIsRegisterModalOpen(false)}>Cancelar</Button>
+                <Button variant="primary" type="submit" disabled={isRegistering}>
+                  {isRegistering ? 'Creando cuenta…' : 'Crear Cuenta'}
+                </Button>
               </div>
             </form>
           </div>

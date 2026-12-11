@@ -1,52 +1,117 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  getCurrentUser,
+  login as loginRequest,
+  registerPatient as registerPatientRequest,
+} from '../services/api';
 
 const AuthContext = createContext(null);
+const TOKEN_STORAGE_KEY = 'jwt_token';
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let storedToken;
     try {
-      const stored = localStorage.getItem('usuario_sesion');
-      return stored ? JSON.parse(stored) : null;
+      storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem('usuario_sesion');
     } catch {
-      return null;
+      setSessionError('No se pudo acceder al almacenamiento de sesión del navegador.');
+      setIsLoading(false);
+      return () => {
+        active = false;
+      };
     }
-  });
 
-  const [token, setToken] = useState(() => {
-    return localStorage.getItem('jwt_token') || null;
-  });
-
-  const login = (userData, jwtToken = 'demo-jwt-token') => {
-    setUser(userData);
-    setToken(jwtToken);
-    try {
-      localStorage.setItem('usuario_sesion', JSON.stringify(userData));
-      localStorage.setItem('jwt_token', jwtToken);
-    } catch (e) {
-      console.error('Error guardando sesión:', e);
+    if (!storedToken) {
+      setIsLoading(false);
+      return () => {
+        active = false;
+      };
     }
+
+    setToken(storedToken);
+    getCurrentUser(storedToken)
+      .then(({ user: currentUser }) => {
+        if (active) setUser(currentUser);
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error.status === 401) {
+          try {
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
+          } catch {
+            setSessionError('No se pudo limpiar la sesión vencida del navegador.');
+          }
+          setToken(null);
+        } else {
+          setSessionError('No se pudo validar la sesión con el servidor. Verificá que la API esté disponible.');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveSession = ({ token: accessToken, user: authenticatedUser }) => {
+    if (!accessToken || !authenticatedUser) {
+      throw new Error('La API no devolvió una sesión válida.');
+    }
+    localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    setToken(accessToken);
+    setUser(authenticatedUser);
+    setSessionError('');
   };
 
-  const logout = () => {
+  const login = async (email, password) => {
+    const session = await loginRequest({ email, password });
+    saveSession(session);
+    return session.user;
+  };
+
+  const register = async (registration) => {
+    const session = await registerPatientRequest(registration);
+    saveSession(session);
+    return session.user;
+  };
+
+  const logout = useCallback(() => {
     setUser(null);
     setToken(null);
     try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem('usuario_sesion');
-      localStorage.removeItem('jwt_token');
-    } catch (e) {
-      console.error('Error limpiando sesión:', e);
+      setSessionError('');
+    } catch {
+      setSessionError('La sesión se cerró en esta página, pero no se pudo limpiar el almacenamiento del navegador.');
     }
-  };
+  }, []);
 
-  const value = {
-    user,
-    token,
-    isAuthenticated: !!user,
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        sessionError,
+        isAuthenticated: Boolean(user && token),
+        login,
+        register,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

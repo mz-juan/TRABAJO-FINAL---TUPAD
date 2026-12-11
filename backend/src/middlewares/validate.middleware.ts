@@ -30,6 +30,9 @@ export function validateRequest(schemas: ValidationSchemas): RequestHandler {
       const result = schema.safeParse(source[part]);
       if (result.success) {
         validated[part] = result.data;
+        if (part === 'body') {
+          request.body = result.data;
+        }
         continue;
       }
 

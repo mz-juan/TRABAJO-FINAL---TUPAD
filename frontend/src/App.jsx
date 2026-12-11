@@ -7,7 +7,7 @@ import MisTurnos from './views/MisTurnos/MisTurnos';
 function MainRouter() {
   const [currentView, setCurrentView] = useState('home');
   const [redirectAfterLogin, setRedirectAfterLogin] = useState('home');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading, sessionError } = useAuth();
 
   const handleNavigate = (view, destinationAfterLogin = 'home') => {
     if (view === 'login') {
@@ -36,17 +36,16 @@ function MainRouter() {
       return;
     }
 
-    if (destination === 'reservar') {
-      setCurrentView('home');
-      window.alert('Sesión iniciada. Redirigiendo a la página de reserva (/reservar)...');
-      return;
-    }
-
     handleNavigate(destination);
   };
 
+  if (isLoading) {
+    return <main className="app-loading">Verificando sesión…</main>;
+  }
+
   return (
     <div className="app-container">
+      {sessionError && <p className="session-warning" role="alert">{sessionError}</p>}
       {currentView === 'login' ? (
         <Login onNavigate={handleNavigate} onLoginSuccess={handleLoginSuccess} />
       ) : currentView === 'mis-turnos' && isAuthenticated ? (

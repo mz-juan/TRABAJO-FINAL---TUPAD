@@ -227,6 +227,16 @@
   line-height: 1.5;
 }
 
+.turnos-status {
+  padding: 2rem;
+  text-align: center;
+  color: var(--neutral-600);
+}
+
+.turnos-error {
+  color: var(--danger);
+}
+
 @media (max-width: 768px) {
   .mis-turnos-header {
     flex-direction: column;

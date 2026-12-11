@@ -13,7 +13,27 @@ const environmentSchema = z.object({
       'Debe ser una URL de MySQL.',
     ),
   SECRET_KEY: z.string().min(32, 'Debe tener al menos 32 caracteres.'),
-  JWT_EXPIRES_IN: z.string().min(1).default('30m'),
+  JWT_EXPIRES_IN: z
+    .string()
+    .trim()
+    .regex(/^[1-9]\d*\s*(s|sec|seconds?|m|min|minutes?|h|hr|hours?|d|days?)$/i)
+    .transform((value) => {
+      const match = /^([1-9]\d*)\s*(s|sec|seconds?|m|min|minutes?|h|hr|hours?|d|days?)$/i.exec(value);
+      if (!match) {
+        return value;
+      }
+
+      const unit = match[2].toLowerCase();
+      const normalizedUnit = unit.startsWith('s')
+        ? 's'
+        : unit.startsWith('m')
+          ? 'm'
+          : unit.startsWith('h')
+            ? 'h'
+            : 'd';
+      return `${match[1]}${normalizedUnit}`;
+    })
+    .default('30m'),
   CLIENT_URL: z.string().url().optional(),
 });
 

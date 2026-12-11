@@ -2,6 +2,7 @@ import express from 'express';
 import { env } from './config/env';
 import { prisma } from './config/db';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
+import apiRoutes from './routes';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -29,6 +30,7 @@ app.get('/api/health', async (_request, response) => {
   }
 });
 
+app.use('/api/v1', apiRoutes);
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 

@@ -1,6 +1,6 @@
-# Contrato inicial de la API
+# Contrato de la API
 
-Este documento define las convenciones para los endpoints nuevos. Los endpoints de negocio descritos aquí todavía deben implementarse; el endpoint operativo existente `GET /api/health` conserva su respuesta actual.
+Este documento describe los endpoints disponibles para autenticación, catálogos y consulta de turnos.
 
 ## Convenciones generales
 
@@ -61,9 +61,30 @@ Solicitud:
 }
 ```
 
-`telefono`, `coberturaId` y `nroAfiliado` son opcionales; la cobertura puede omitirse para una persona sin cobertura. Una solicitud válida responde `201` con `{ "data": { "user": { "id": 1, "email": "ana@example.com", "rol": "PACIENTE" } } }`. Nunca se devuelve la contraseña ni su hash. El registro no inicia sesión automáticamente; el usuario usa el endpoint de login.
+`telefono`, `coberturaId` y `nroAfiliado` son opcionales; la cobertura puede omitirse para una persona sin cobertura. Una solicitud válida responde `201` con un token de acceso y el perfil recién creado:
 
-Errores previstos: `422 VALIDATION_ERROR`, `409 EMAIL_ALREADY_REGISTERED` y `409 DNI_ALREADY_REGISTERED`.
+```json
+{
+  "data": {
+    "token": "<JWT>",
+    "tokenType": "Bearer",
+    "expiresIn": 1800,
+    "user": {
+      "id": 1,
+      "email": "ana@example.com",
+      "rol": "PACIENTE",
+      "nombre": "Ana",
+      "apellido": "Pérez"
+    }
+  }
+}
+```
+
+El registro inicia sesión automáticamente. Nunca se devuelve la contraseña ni su hash.
+
+La contraseña debe tener entre 8 caracteres y 72 bytes UTF-8, límite compatible con bcrypt. El rol se asigna siempre como `PACIENTE`; `rol` y cualquier otro campo no definido se rechazan.
+
+Errores previstos: `422 VALIDATION_ERROR`, `422 INVALID_COVERAGE` y `409 REGISTRATION_CONFLICT`. Los duplicados de email y DNI usan la misma respuesta para no revelar cuál dato ya está registrado.
 
 ## Inicio de sesión
 
@@ -86,12 +107,49 @@ Una solicitud válida responde `200`:
     "token": "<JWT>",
     "tokenType": "Bearer",
     "expiresIn": 1800,
-    "user": { "id": 1, "email": "ana@example.com", "rol": "PACIENTE" }
+    "user": {
+      "id": 1,
+      "email": "ana@example.com",
+      "rol": "PACIENTE",
+      "nombre": "Ana",
+      "apellido": "Pérez"
+    }
   }
 }
 ```
 
 Credenciales inválidas o cuenta inactiva responden `401 INVALID_CREDENTIALS`.
+
+## Sesión actual
+
+`GET /api/v1/auth/me` requiere `Authorization: Bearer <token>` y devuelve el perfil vigente desde la base de datos:
+
+```json
+{
+  "data": {
+    "user": {
+      "id": 1,
+      "email": "ana@example.com",
+      "rol": "PACIENTE",
+      "nombre": "Ana",
+      "apellido": "Pérez"
+    }
+  }
+}
+```
+
+Los tokens inválidos, expirados o pertenecientes a cuentas inactivas responden `401 UNAUTHENTICATED`.
+
+## Catálogos
+
+- `GET /api/v1/especialidades` devuelve `{ "data": [...] }` con los registros de `especialidades`.
+- `GET /api/v1/coberturas` devuelve `{ "data": [...] }` con los registros de `coberturas`.
+
+Las listas vacías son válidas; el cliente no sustituye los datos ausentes con valores de ejemplo.
+
+## Turnos del paciente
+
+`GET /api/v1/turnos/mis-turnos` requiere autenticación y devuelve únicamente los turnos asociados al perfil de paciente del usuario autenticado. Una cuenta sin perfil de paciente responde `403 FORBIDDEN`.
 
 ## Validación compartida
 
@@ -99,4 +157,4 @@ Los middlewares del backend validan `body`, `params` y `query` mediante esquemas
 
 ## Compatibilidad del frontend
 
-El cliente actual usa `/api` para consultar catálogos y admite arrays directos o `{ "data": [...] }`. Al implementar esos endpoints, debe actualizarse junto con el backend para consumir `/api/v1`; no se cambia su comportamiento antes de que las rutas versionadas estén disponibles.
+El frontend consume `/api/v1` y espera el sobre `{ "data": ... }`. 

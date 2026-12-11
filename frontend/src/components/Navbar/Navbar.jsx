@@ -11,6 +11,9 @@ export default function Navbar({
 }) {
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const userDisplayName = user
+    ? [user.nombre, user.apellido].filter(Boolean).join(' ') || user.email
+    : '';
 
   const handleNavClick = (sectionId) => {
     setMobileMenuOpen(false);
@@ -126,7 +129,7 @@ export default function Navbar({
           {isAuthenticated && user ? (
             <>
               <div className="user-badge" title={`Conectado como ${user.email}`}>
-                <span>{user.nombre || user.email.split('@')[0]}</span>
+                <span>{userDisplayName}</span>
                 <span className="user-badge-role">{user.rol}</span>
               </div>
               {renderRoleButton(false)}
@@ -197,7 +200,7 @@ export default function Navbar({
             {isAuthenticated && user ? (
               <>
                 <div className="user-badge" style={{ justifyContent: 'center' }}>
-                  <span>{user.nombre || user.email}</span>
+                  <span>{userDisplayName}</span>
                   <span className="user-badge-role">{user.rol}</span>
                 </div>
                 {renderRoleButton(true)}

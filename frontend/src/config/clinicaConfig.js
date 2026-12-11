@@ -6,8 +6,8 @@
 
 export const clinicaConfig = {
   // Identidad institucional
-  nombre: "Centro Médico Privado",
-  nombreCorto: "CMP",
+  nombre: "Centro Médico",
+  nombreCorto: "CM",
   slogan: "Tu salud, sin filas ni esperas.",
   subtitulo: "Reservá tu turno médico online las 24 hs de forma simple.",
 
@@ -20,16 +20,16 @@ export const clinicaConfig = {
 
   // Canales de contacto y ubicación
   contacto: {
-    direccion: "Av. Siempre Viva 123",
-    ciudad: "Centro Cívico, Buenos Aires",
-    telefonoPrincipal: "0800-555-0199",
-    telefonoGuardia: "(011) 4890-7000",
-    email: "consultas@clinicasancamilo.com.ar",
-    googleMapsUrl: "https://maps.google.com/?q=Av.+Siempre+Viva+123",
+    direccion: "",
+    ciudad: "",
+    telefonoPrincipal: "",
+    telefonoGuardia: "",
+    email: "",
+    googleMapsUrl: "",
     horarios: {
-      semana: "Lunes a Viernes: 07:30 a 20:30 hs",
-      sabado: "Sábados: 08:00 a 13:00 hs",
-      guardia: "Guardia Médica 24 hs"
+      semana: "",
+      sabado: "",
+      guardia: ""
     }
   },
 

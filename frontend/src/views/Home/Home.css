@@ -458,6 +458,21 @@
   box-shadow: 0 0 0 3px rgba(135, 28, 108, 0.15);
 }
 
+.catalog-error,
+.register-feedback {
+  color: var(--danger);
+  text-align: center;
+}
+
+.catalog-empty {
+  color: var(--neutral-500);
+  text-align: center;
+}
+
+.register-feedback {
+  margin: 0 1.75rem 1rem;
+}
+
 /* --------------------------------------------------------------------------
    RESPONSIVE DESIGN
    -------------------------------------------------------------------------- */
