@@ -94,7 +94,9 @@ gestion-turnos/
 - Despliegue del frontend: Vercel
 - Despliegue del backend: Railway
 
-El stack tecnologico propuesto son herramientas vistas durante la cursada de la carrera, pero como equipo tambien contemplamos la posibilidad de ajustar alguna tecnologia sobre la marcha si surge alguna necesitad en concreto.
+
+
+
 
 ## Desarrollo por Etapas
 
