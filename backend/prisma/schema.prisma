@@ -1,1 +1,234 @@
- 
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Rol {
+  ADMIN
+  MEDICO
+  PACIENTE
+}
+
+enum EstadoTurno {
+  CONFIRMADO
+  CANCELADO
+  REPROGRAMADO
+  AUSENTE
+  ATENDIDO
+}
+
+enum AccionHistorialTurno {
+  ALTA
+  CANCELACION
+  REPROGRAMACION
+  CAMBIO_ESTADO
+  MODIFICACION
+}
+
+enum AccionAuditoria {
+  ALTA
+  MODIFICACION
+  BAJA_LOGICA
+  ASIGNACION
+  DESASIGNACION
+}
+
+model Usuario {
+  id           Int                  @id @default(autoincrement())
+  email        String               @unique @db.VarChar(150)
+  password     String               @db.VarChar(255)
+  rol          Rol                  @default(PACIENTE)
+  activo       Boolean              @default(true)
+  creadoEn     DateTime             @default(now()) @map("creado_en")
+  paciente     Paciente?
+  medico       Medico?
+  eventosTurno HistorialTurno[]     @relation("ActorHistorialTurno")
+  eventosAdmin AuditoriaOperacion[] @relation("ActorAuditoria")
+
+  @@map("usuarios")
+}
+
+model Cobertura {
+  id               Int               @id @default(autoincrement())
+  nombre           String            @unique @db.VarChar(100)
+  pacientes        Paciente[]
+  medicosAtendidos MedicoCobertura[]
+  turnos           Turno[]
+
+  @@map("coberturas")
+}
+
+model Paciente {
+  id          Int        @id @default(autoincrement())
+  usuarioId   Int        @unique @map("usuario_id")
+  nombre      String     @db.VarChar(100)
+  apellido    String     @db.VarChar(100)
+  dni         String     @unique @db.VarChar(20)
+  telefono    String?    @db.VarChar(30)
+  coberturaId Int?       @map("cobertura_id")
+  nroAfiliado String?    @map("nro_afiliado") @db.VarChar(50)
+  usuario     Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  cobertura   Cobertura? @relation(fields: [coberturaId], references: [id])
+  turnos      Turno[]
+
+  @@map("pacientes")
+}
+
+model Especialidad {
+  id          Int      @id @default(autoincrement())
+  nombre      String   @unique @db.VarChar(100)
+  descripcion String?  @db.Text
+  medicos     Medico[]
+
+  @@map("especialidades")
+}
+
+model Medico {
+  id             Int                 @id @default(autoincrement())
+  usuarioId      Int                 @unique @map("usuario_id")
+  nombre         String              @db.VarChar(100)
+  apellido       String              @db.VarChar(100)
+  matricula      String              @unique @db.VarChar(50)
+  especialidadId Int                 @map("especialidad_id")
+  usuario        Usuario             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  especialidad   Especialidad        @relation(fields: [especialidadId], references: [id])
+  consultorios   MedicoConsultorio[]
+  coberturas     MedicoCobertura[]
+  horarios       HorarioAtencion[]
+  bloqueos       BloqueoAgenda[]
+  turnos         Turno[]
+
+  @@map("medicos")
+}
+
+model Consultorio {
+  id        Int                 @id @default(autoincrement())
+  codigo    String              @unique @db.VarChar(30)
+  nombre    String              @db.VarChar(100)
+  ubicacion String?             @db.VarChar(150)
+  activo    Boolean             @default(true)
+  creadoEn  DateTime            @default(now()) @map("creado_en")
+  medicos   MedicoConsultorio[]
+  horarios  HorarioAtencion[]
+  turnos    Turno[]
+
+  @@map("consultorios")
+}
+
+model MedicoConsultorio {
+  medicoId      Int         @map("medico_id")
+  consultorioId Int         @map("consultorio_id")
+  activo        Boolean     @default(true)
+  asignadoEn    DateTime    @default(now()) @map("asignado_en")
+  medico        Medico      @relation(fields: [medicoId], references: [id], onDelete: Cascade)
+  consultorio   Consultorio @relation(fields: [consultorioId], references: [id], onDelete: Restrict)
+
+  @@id([medicoId, consultorioId])
+  @@map("medicos_consultorios")
+}
+
+model MedicoCobertura {
+  medicoId      Int       @map("medico_id")
+  coberturaId   Int       @map("cobertura_id")
+  arancelCopago Decimal?  @default(0.00) @map("arancel_copago") @db.Decimal(10, 2)
+  medico        Medico    @relation(fields: [medicoId], references: [id], onDelete: Cascade)
+  cobertura     Cobertura @relation(fields: [coberturaId], references: [id], onDelete: Cascade)
+
+  @@id([medicoId, coberturaId])
+  @@map("medicos_coberturas")
+}
+
+model HorarioAtencion {
+  id                   Int         @id @default(autoincrement())
+  medicoId             Int         @map("medico_id")
+  consultorioId        Int         @map("consultorio_id")
+  diaSemana            Int         @map("dia_semana")
+  horaDesdeMinutos     Int         @map("hora_desde_minutos")
+  horaHastaMinutos     Int         @map("hora_hasta_minutos")
+  duracionTurnoMinutos Int         @default(30) @map("duracion_turno_minutos")
+  medico               Medico      @relation(fields: [medicoId], references: [id], onDelete: Cascade)
+  consultorio          Consultorio @relation(fields: [consultorioId], references: [id], onDelete: Restrict)
+
+  @@unique([medicoId, consultorioId, diaSemana])
+  @@map("horarios_atencion")
+}
+
+model BloqueoAgenda {
+  id         Int      @id @default(autoincrement())
+  medicoId   Int      @map("medico_id")
+  fechaDesde DateTime @map("fecha_desde")
+  fechaHasta DateTime @map("fecha_hasta")
+  motivo     String?  @db.VarChar(255)
+  creadoEn   DateTime @default(now()) @map("creado_en")
+  medico     Medico   @relation(fields: [medicoId], references: [id], onDelete: Cascade)
+
+  @@map("bloqueos_agenda")
+}
+
+model Turno {
+  id                Int              @id @default(autoincrement())
+  pacienteId        Int              @map("paciente_id")
+  medicoId          Int              @map("medico_id")
+  consultorioId     Int              @map("consultorio_id")
+  coberturaId       Int?             @map("cobertura_id")
+  fecha             DateTime         @db.Date
+  horaInicioMinutos Int              @map("hora_inicio_minutos")
+  horaFinMinutos    Int              @map("hora_fin_minutos")
+  estado            EstadoTurno      @default(CONFIRMADO)
+  motivoConsulta    String?          @map("motivo_consulta") @db.VarChar(255)
+  creadoEn          DateTime         @default(now()) @map("creado_en")
+  turnoAnteriorId   Int?             @unique @map("turno_anterior_id")
+  paciente          Paciente         @relation(fields: [pacienteId], references: [id])
+  medico            Medico           @relation(fields: [medicoId], references: [id])
+  consultorio       Consultorio      @relation(fields: [consultorioId], references: [id], onDelete: Restrict)
+  cobertura         Cobertura?       @relation(fields: [coberturaId], references: [id])
+  turnoAnterior     Turno?           @relation("Reprogramacion", fields: [turnoAnteriorId], references: [id], onDelete: SetNull)
+  turnoSiguiente    Turno?           @relation("Reprogramacion")
+  historial         HistorialTurno[]
+
+  @@index([medicoId, fecha, horaInicioMinutos])
+  @@index([consultorioId, fecha, horaInicioMinutos])
+  @@map("turnos")
+}
+
+model AuditoriaOperacion {
+  id                Int             @id @default(autoincrement())
+  actorUsuarioId    Int?            @map("actor_usuario_id")
+  entidad           String          @db.VarChar(60)
+  entidadId         String          @map("entidad_id") @db.VarChar(60)
+  accion            AccionAuditoria
+  valoresAnteriores Json?           @map("valores_anteriores")
+  valoresNuevos     Json?           @map("valores_nuevos")
+  origen            String?         @db.VarChar(30)
+  motivo            String?         @db.VarChar(255)
+  creadoEn          DateTime        @default(now()) @map("creado_en")
+  actor             Usuario?        @relation("ActorAuditoria", fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId, creadoEn])
+  @@index([actorUsuarioId, creadoEn])
+  @@map("auditoria_operaciones")
+}
+
+model HistorialTurno {
+  id                Int                  @id @default(autoincrement())
+  turnoId           Int                  @map("turno_id")
+  actorUsuarioId    Int?                 @map("actor_usuario_id")
+  accion            AccionHistorialTurno
+  estadoAnterior    EstadoTurno?         @map("estado_anterior")
+  estadoNuevo       EstadoTurno?         @map("estado_nuevo")
+  valoresAnteriores Json?                @map("valores_anteriores")
+  valoresNuevos     Json?                @map("valores_nuevos")
+  origen            String?              @db.VarChar(30)
+  motivo            String?              @db.VarChar(255)
+  creadoEn          DateTime             @default(now()) @map("creado_en")
+  turno             Turno                @relation(fields: [turnoId], references: [id], onDelete: Restrict)
+  actor             Usuario?             @relation("ActorHistorialTurno", fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([turnoId, creadoEn])
+  @@index([actorUsuarioId, creadoEn])
+  @@map("historial_turnos")
+}
